@@ -1,0 +1,6 @@
+*.o
+*.ko
+/kernel/
+/out/
+/toolchain/
+.avb-check/

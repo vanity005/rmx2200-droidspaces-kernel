@@ -1,0 +1,15 @@
+# Droidspaces / container support additions for realme V3 (RMX2200) / MT6853
+# 在 arch/arm64/configs/rmx2201_defconfig 基础上叠加（可用 scripts/kconfig/merge_config.sh 合并）
+# 生成方式：对比上游 defconfig 与实际构建 .config 的差异
+
+CONFIG_CFS_BANDWIDTH=y
+CONFIG_CGROUP_NET_PRIO=y
+CONFIG_CGROUP_PIDS=y
+CONFIG_DEVTMPFS=y
+CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
+CONFIG_NF_TABLES=y
+CONFIG_SYSVIPC=y
+CONFIG_SYSVIPC_COMPAT=y
+CONFIG_SYSVIPC_SYSCTL=y
+CONFIG_TMPFS_POSIX_ACL=y
+CONFIG_TMPFS_XATTR=y
