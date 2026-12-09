@@ -137,3 +137,82 @@ MemTotal:        5671072 kB
 - **容器内 `ping` 报 `prctl: Operation not permitted`** —— Android 容器常见现象（SELinux/prctl 限制），不影响 `apk`/`wget`/DNS 等真实网络访问，已实测 `apk update` 与 HTTPS 下载均成功。
 - **`/proc/modules` 为空** —— MediaTek 连接性驱动是内建的（`=y`），本就不需要 `.ko`。
 - **`CONFIG_OPPO_ROOT_CHECK` / `CONFIG_QIHOO*` 等未启用** —— 上游 defconfig 默认关闭的 OPPO 安全检查，对 root 反而友好。
+
+
+---
+
+## ⚠️ 已知硬件回归：电量计（Fuel Gauge）
+
+**发现时间**：2026-12，测试机 RMX2200 / 官方 A.26。
+**严重程度**：高 —— 影响日常使用，因此当前不建议把本内核用于主力机。
+
+### 现象
+
+- 状态栏电量**固定显示 1%**，长时间不变化
+- 插着 USB 充电时 `current_now` 仍为**负值**（-258 左右）
+- 开机后 ColorOS 弹出「设备出现问题」告警
+
+### 证据
+
+```
+$ cat /sys/class/power_supply/battery/capacity
+1
+$ cat /sys/class/power_supply/battery/uevent
+POWER_SUPPLY_CAPACITY=1
+POWER_SUPPLY_VOLTAGE_NOW=3898
+POWER_SUPPLY_CURRENT_NOW=-258
+POWER_SUPPLY_CHARGE_FULL=4000
+POWER_SUPPLY_CHARGE_COUNTER=50000
+```
+
+内核日志每约 6 秒重复一次：
+
+```
+MTK_FG: GM3[fgauge_version_check] FG Version not match =>
+        cmds:86 87  table:664 664  kcmds:14 14  get:9 10  set:1016 1016
+```
+
+`CAPACITY` 恒为 1、`CHARGE_COUNTER` 与 `CHARGE_FULL` 量级不符，说明电量计算链路
+已经从数据源头就错了，不是 UI 显示问题。
+
+### 定位过程：排除了配置因素
+
+把原厂 A.26 的内核 `.config`（从 `boot.img` 的 `IKCFG_ST`/`IKCFG_ED` 内嵌配置中提取）
+与本内核逐项对比，电量/充电相关共 **75 项**，差异只有 1 项：
+
+```
+CONFIG_OPPO_CHARGER_PD_SVOOC_SUPPORT   原厂=n   本内核=（符号不存在）
+```
+
+双方都是"关闭"，且本内核树里根本没有这个符号，**完全无影响**。
+
+**结论：不是配置问题，是驱动源码层面的差异。** 上游社区树
+`realme-rmx2201/realme_v3_android10_kernel`（分支 `rmx2201-radio-bringup`）
+面向 **RMX2201**，其 `mtk_battery` / `mtk_fg` 驱动所实现的电量计通信协议
+（日志里的 `cmds 86/87`、`table 664`、`kcmds 14`、`set 1016` 这一套版本表）
+与 **RMX2200** 机内的电量计固件版本对不上。
+
+### 其它已验证正常的部分（不受此问题影响）
+
+启动、Wi-Fi（内建驱动）、蓝牙、SELinux、命名空间、Droidspaces 容器与
+容器内联网，均实测正常。**电量计是唯一的硬件回归。**
+
+### 恢复方法
+
+刷回原厂 `boot.img`：
+
+```bash
+fastboot flash boot your-stock-boot.img
+```
+
+如果你的原厂 boot 已用 APatch/Magisk 打过补丁，刷那个即可同时恢复 root。
+
+### 想彻底修好需要什么
+
+| 方案 | 可行性 |
+|---|---|
+| 取得 OPPO/realme 的 RMX2200 厂商内核源码 | 最正确，但 RMX2200 的源码未公开 |
+| 按 RMX2200 的电量计协议修改社区树的 `mtk_fg` | 需要逆向协议、重写版本表，难度高 |
+| 只移植命名空间相关代码到原厂内核 | 需要原厂源码，同样受阻 |
+
+现实结论：**在拿到 RMX2200 的真正厂商源码之前，本内核不适合日常使用。**

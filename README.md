@@ -8,6 +8,27 @@ A **4.14.141 kernel** for the realme V3 5G (`RMX2200` / `RMX2200CN`, MediaTek MT
 > **What this repository actually contributes:** the missing container config options, a fix for hardcoded include paths that break the build, the Droidspaces runtime patch, and a build / repack / flash pipeline that has been **verified end-to-end on real hardware**.
 > See [CREDITS.md](CREDITS.md) for the exact split of authorship.
 
+> ## ⚠️ Important warning (measured, 2026-12)
+>
+> On the test device for this project (realme V3 5G / RMX2200 / stock A.26) this kernel was
+> found to break the **fuel gauge**:
+>
+> ```
+> MTK_FG: GM3[fgauge_version_check] FG Version not match => get:9 10, set:1016 1016
+> ```
+>
+> Symptoms: **battery permanently reads 1%** (`POWER_SUPPLY_CAPACITY` stuck at 1),
+> `current_now` stays negative even while charging, and ColorOS raises its
+> "device has a problem" warning at boot.
+>
+> The configuration is identical to stock (only 1 non-relevant difference across all 75
+> battery/charger options), so the cause is the `mtk_battery` / `mtk_fg` **driver source**
+> in the community tree targeting **RMX2201**, which does not match the gauge firmware
+> in **RMX2200**.
+>
+> **Do not use this kernel for daily driving at present.** Flash your own stock `boot.img`
+> to recover. Full diagnosis in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
 ---
 
 ## Why this exists

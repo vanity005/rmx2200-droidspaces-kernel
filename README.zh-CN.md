@@ -8,6 +8,25 @@
 > **本仓库真正的贡献**是：开启容器所需的配置项、修掉上游源码里导致编译失败的硬编码路径、应用 Droidspaces 的运行时补丁，以及一套**在真机上完整验证过**的构建 / 重打包 / 刷机流程。
 > 详细分工见 [CREDITS.md](CREDITS.md)。
 
+> ## ⚠️ 重要警告（实测发现，2026-12）
+>
+> 在本项目测试机（realme V3 5G / RMX2200 / 官方 A.26）上实测发现，本内核会导致
+> **电量计（Fuel Gauge）失效**：
+>
+> ```
+> MTK_FG: GM3[fgauge_version_check] FG Version not match => get:9 10, set:1016 1016
+> ```
+>
+> 表现为**电量固定显示 1%**（`POWER_SUPPLY_CAPACITY` 恒为 1）、充电时
+> `current_now` 仍为负值，并触发 ColorOS 的「设备出现问题」告警。
+>
+> 配置层面与原厂完全一致（电量/充电相关 75 项中仅 1 项无关键差异），
+> 差异来自社区树（面向 **RMX2201**）的 `mtk_battery` / `mtk_fg` 驱动源码
+> 与 **RMX2200** 机内电量计固件协议不匹配。
+>
+> **目前不建议日常使用本内核。** 刷回你自己的原厂 `boot.img` 即可恢复正常。
+> 完整诊断记录见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
 ---
 
 ## 为什么需要这个
